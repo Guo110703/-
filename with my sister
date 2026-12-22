@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>我們的小帳本</title>
+  <style>
+    :root {
+      --bg: #f4f1ec;
+      --card: #ffffff;
+      --text: #353835;
+      --muted: #7b7f79;
+      --accent: #7f9183;
+      --accent-soft: #e7ede8;
+      --rose: #b88b82;
+      --sand: #cbbba0;
+      --slate: #899aa6;
+      --border: #e6e2da;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px 16px 96px;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; }
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 12px; margin-bottom: 14px; flex-wrap: wrap;
+    }
+    .tabs { display: flex; gap: 8px; }
+    .tab-btn {
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+      padding: 8px 14px; border-radius: 999px; cursor: pointer; font-weight: 600;
+    }
+    .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 18px; padding: 16px; margin-bottom: 14px;
+    }
+    .muted { color: var(--muted); font-size: 13px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input, select, button {
+      font: inherit; border-radius: 12px; border: 1px solid var(--border);
+      padding: 10px 12px; background: #fff; color: var(--text);
+    }
+    input, select { flex: 1; min-width: 120px; }
+    button.primary { background: var(--accent); color: #fff; border: none; font-weight: 600; cursor: pointer; }
+    button.soft { background: var(--accent-soft); color: var(--text); border: none; font-weight: 600; cursor: pointer; }
+    .balance { font-size: 24px; font-weight: 700; margin: 6px 0 12px; }
+    .item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 11px 0; border-bottom: 1px solid var(--border); gap: 10px;
+    }
+    .item:last-child { border-bottom: none; }
+    .badge {
+      display: inline-block; background: var(--accent-soft); color: var(--text);
+      padding: 2px 8px; border-radius: 999px; font-size: 12px; margin-right: 6px;
+    }
+    .fab {
+      position: fixed; right: 20px; bottom: 78px; width: 56px; height: 56px;
+      border-radius: 50%; border: none; background: var(--accent); color: #fff;
+      font-size: 28px; line-height: 1; cursor: pointer; box-shadow: 0 8px 20px rgba(0,0,0,.14);
+      z-index: 20;
+    }
+    .bottom-nav {
+      position: fixed; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.96);
+      border-top: 1px solid var(--border); display: none; justify-content: space-around;
+      padding: 8px 12px; z-index: 15;
+    }
+    .bottom-nav button {
+      border: none; background: transparent; color: var(--muted); font-weight: 600; padding: 6px 12px;
+    }
+    .bottom-nav button.active { color: var(--accent); }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none;
+      align-items: center; justify-content: center; padding: 16px; z-index: 30;
+    }
+    .modal-backdrop.open { display: flex; }
+    .chart-wrap { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+    .legend-item { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 14px; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+    @media (max-width: 680px) {
+      .desktop-tabs { display: none; }
+      .bottom-nav { display: flex; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1 style="margin:0;font-size:20px;">我們的小帳本</h1>
+        <div id="statusText" class="muted">尚未連線</div>
+      </div>
+      <div class="tabs desktop-tabs">
+        <button class="tab-btn active" data-tab="home">首頁總覽</button>
+        <button class="tab-btn" data-tab="stats">消費統計</button>
+        <button class="tab-btn" data-tab="settings">設定配對</button>
+      </div>
+    </div>
+
+    <section id="tab-home">
+      <div class="card">
+        <div class="muted">即時結算看板</div>
+        <div id="balanceText" class="balance">請先到「設定配對」輸入帳本代碼</div>
+        <div class="row">
+          <button id="settleBtn" class="soft">一鍵結清</button>
+          <button id="exportBtn" class="soft">匯出 CSV</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="muted" style="margin-bottom:8px;">交易明細</div>
+        <div id="listBox"><div class="muted">連線後會顯示明細</div></div>
+      </div>
+    </section>
+
+    <section id="tab-stats" style="display:none;">
+      <div class="card">
+        <div class="muted" style="margin-bottom:10px;">分類消費甜甜圈圖</div>
+        <div class="chart-wrap">
+          <svg id="donutSvg" width="160" height="160" viewBox="0 0 160 160"></svg>
+          <div id="legendBox" class="muted">尚無資料</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-settings" style="display:none;">
+      <div class="card">
+        <div class="muted" style="margin-bottom:8px;">情侶帳本代碼配對</div>
+        <div class="row" style="margin-bottom:8px;">
+          <input id="codeInput" placeholder="帳本代碼（例如 TED-LOVE）" />
+          <input id="nameA" placeholder="你的暱稱（預設 TED）" />
+          <input id="nameB" placeholder="另一半暱稱（預設 伴侶）" />
+        </div>
+        <button id="connectBtn" class="primary">連線並同步</button>
+      </div>
+    </section>
+  </div>
+
+  <button id="openModalBtn" class="fab" title="記一筆">+</button>
+
+  <nav class="bottom-nav">
+    <button class="active" data-tab="home">首頁總覽</button>
+    <button data-tab="stats">消費統計</button>
+    <button data-tab="settings">設定配對</button>
+  </nav>
+
+  <div id="modal" class="modal-backdrop">
+    <div class="card" style="width:100%;max-width:440px;margin:0;">
+      <div style="font-weight:700;margin-bottom:10px;">新增一筆消費</div>
+      <div class="row" style="margin-bottom:8px;">
+        <input id="titleInput" placeholder="項目（例如：晚餐、手搖）" />
+        <input id="amountInput" type="number" min="1" step="1" placeholder="金額" />
+      </div>
+      <div class="row" style="margin-bottom:8px;">
+        <select id="payerSelect">
+          <option value="A">我先付</option>
+          <option value="B">另一半先付</option>
+        </select>
+        <select id="splitSelect">
+          <option value="AA">平分 (AA)</option>
+          <option value="FULL_A">全額算我請客</option>
+          <option value="FULL_B">全額算另一半請客</option>
+          <option value="CUSTOM_A">自訂：我應付金額</option>
+        </select>
+      </div>
+      <div class="row" style="margin-bottom:12px;">
+        <input id="customAInput" type="number" min="0" step="1" placeholder="自訂時：你應付多少" style="display:none;" />
+        <select id="catSelect">
+          <option value="餐飲">餐飲</option>
+          <option value="交通">交通</option>
+          <option value="日常">日常</option>
+          <option value="娛樂">娛樂</option>
+          <option value="其他">其他</option>
+        </select>
+      </div>
+      <div class="row" style="justify-content:flex-end;">
+        <button id="closeModalBtn" class="soft">取消</button>
+        <button id="saveEntryBtn" class="primary">儲存</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-analytics.js";
+    import {
+      getFirestore, collection, addDoc, onSnapshot, query, orderBy, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAQ2rJvTv7mLLYsMQSYX1GV9cI0fuU_ow4",
+      authDomain: "accounting-code-with-my-sister.firebaseapp.com",
+      projectId: "accounting-code-with-my-sister",
+      storageBucket: "accounting-code-with-my-sister.firebasestorage.app",
+      messagingSenderId: "375582852151",
+      appId: "1:375582852151:web:0e2ae6847a68649dae2bb2",
+      measurementId: "G-3E4Y5T99J1"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    try { getAnalytics(app); } catch (_) {}
+    const db = getFirestore(app);
+
+    const $ = (id) => document.getElementById(id);
+    const COLORS = { "餐飲": "#7f9183", "交通": "#899aa6", "日常": "#cbbba0", "娛樂": "#b88b82", "其他": "#9f9a91" };
+    let currentCode = "";
+    let unsubscribe = null;
+    let items = [];
+
+    function switchTab(tab) {
+      for (const name of ["home", "stats", "settings"]) {
+        $(`tab-${name}`).style.display = name === tab ? "block" : "none";
+      }
+      document.querySelectorAll("[data-tab]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.tab === tab);
+      });
+    }
+    document.querySelectorAll("[data-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    $("splitSelect").addEventListener("change", () => {
+      $("customAInput").style.display = $("splitSelect").value === "CUSTOM_A" ? "block" : "none";
+    });
+    $("openModalBtn").addEventListener("click", () => $("modal").classList.add("open"));
+    $("closeModalBtn").addEventListener("click", () => $("modal").classList.remove("open"));
+
+    function getNames() {
+      return { A: ($("nameA").value || "TED").trim(), B: ($("nameB").value || "伴侶").trim() };
+    }
+
+    function computeBalance() {
+      // 正數：B 欠 A；負數：A 欠 B
+      let bal = 0;
+      for (const it of items) {
+        if (it.type === "SETTLE") { bal = 0; continue; }
+        const amt = Number(it.amount) || 0;
+        const paidA = it.payer === "A" ? amt : 0;
+        const paidB = it.payer === "B" ? amt : 0;
+        let shareA = amt / 2;
+        if (it.split === "FULL_A") shareA = amt;
+        else if (it.split === "FULL_B") shareA = 0;
+        else if (it.split === "CUSTOM_A") shareA = Math.min(amt, Math.max(0, Number(it.customA) || 0));
+        bal += (paidA - shareA);
+        bal -= (paidB - (amt - shareA));
+      }
+      return bal;
+    }
+
+    function renderDonut() {
+      const totals = {};
+      for (const it of items) {
+        if (it.type === "SETTLE") continue;
+        const c = it.category || "其他";
+        totals[c] = (totals[c] || 0) + (Number(it.amount) || 0);
+      }
+      const entries = Object.entries(totals).filter(([, v]) => v > 0);
+      const sum = entries.reduce((a, [, b]) => a + b, 0);
+      const svg = $("donutSvg");
+      if (!sum) {
+        svg.innerHTML = '<circle cx="80" cy="80" r="54" fill="none" stroke="#e6e2da" stroke-width="22"/>';
+        $("legendBox").textContent = "尚無消費資料";
+        return;
+      }
+      const r = 54, circ = 2 * Math.PI * r;
+      let offset = 0;
+      svg.innerHTML = entries.map(([cat, val]) => {
+        const len = (val / sum) * circ;
+        const color = COLORS[cat] || "#9f9a91";
+        const el = `<circle cx="80" cy="80" r="${r}" fill="none" stroke="${color}" stroke-width="22" stroke-dasharray="${len} ${circ}" stroke-dashoffset="${-offset}" transform="rotate(-90 80 80)"/>`;
+        offset += len;
+        return el;
+      }).join("");
+      $("legendBox").innerHTML = entries.map(([cat, val]) => `
+        <div class="legend-item"><span class="dot" style="background:${COLORS[cat] || "#9f9a91"}"></span>${cat}：$${Math.round(val)} (${Math.round(val / sum * 100)}%)</div>
+      `).join("");
+    }
+
+    function render() {
+      const names = getNames();
+      const bal = computeBalance();
+      if (!currentCode) {
+        $("balanceText").textContent = "請先到「設定配對」輸入帳本代碼";
+      } else if (Math.abs(bal) < 0.01) {
+        $("balanceText").textContent = "目前兩人已結清，沒有欠款！";
+      } else if (bal > 0) {
+        $("balanceText").textContent = `${names.B} 應給 ${names.A} $${Math.round(bal)}`;
+      } else {
+        $("balanceText").textContent = `${names.A} 應給 ${names.B} $${Math.round(Math.abs(bal))}`;
+      }
+
+      if (!currentCode) return;
+      $("listBox").innerHTML = items.length ? items.map((it) => {
+        if (it.type === "SETTLE") {
+          return `<div class="item"><div><span class="badge">結清</span><strong>一鍵結清</strong></div><div class="muted">$0</div></div>`;
+        }
+        const payer = it.payer === "A" ? names.A : names.B;
+        const splitText = it.split === "AA" ? "AA" : it.split === "FULL_A" ? `${names.A}請客` : it.split === "FULL_B" ? `${names.B}請客` : `自訂(${names.A} $${Number(it.customA || 0)})`;
+        return `<div class="item"><div><span class="badge">${it.category || "其他"}</span><strong>${it.title || "未命名"}</strong><div class="muted">${payer} 先付・${splitText}</div></div><strong>$${Number(it.amount || 0)}</strong></div>`;
+      }).join("") : '<div class="muted">還沒有記帳紀錄</div>';
+      renderDonut();
+    }
+
+    function connectLedger() {
+      const code = ($("codeInput").value || "").trim().toUpperCase();
+      if (!code) return alert("請先輸入帳本代碼");
+      currentCode = code;
+      localStorage.setItem("ledger_code", code);
+      localStorage.setItem("ledger_name_a", $("nameA").value);
+      localStorage.setItem("ledger_name_b", $("nameB").value);
+      if (unsubscribe) unsubscribe();
+      $("statusText").textContent = `已連線帳本：${code}`;
+      const q = query(collection(db, "ledgers", code, "entries"), orderBy("createdAt", "desc"));
+      unsubscribe = onSnapshot(q, (snap) => {
+        items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        render();
+      }, (err) => {
+        $("statusText").textContent = `同步失敗：${err.message}`;
+      });
+    }
+
+    $("connectBtn").addEventListener("click", () => { connectLedger(); switchTab("home"); });
+
+    $("saveEntryBtn").addEventListener("click", async () => {
+      if (!currentCode) return alert("請先連線帳本代碼");
+      const title = ($("titleInput").value || "").trim();
+      const amount = Number($("amountInput").value);
+      if (!title || !amount || amount <= 0) return alert("請輸入項目與金額");
+      await addDoc(collection(db, "ledgers", currentCode, "entries"), {
+        type: "EXPENSE", title, amount,
+        payer: $("payerSelect").value, split: $("splitSelect").value,
+        customA: Number($("customAInput").value) || 0,
+        category: $("catSelect").value, createdAt: serverTimestamp()
+      });
+      $("titleInput").value = ""; $("amountInput").value = ""; $("customAInput").value = "";
+      $("modal").classList.remove("open");
+    });
+
+    $("settleBtn").addEventListener("click", async () => {
+      if (!currentCode) return alert("請先連線帳本代碼");
+      await addDoc(collection(db, "ledgers", currentCode, "entries"), {
+        type: "SETTLE", title: "一鍵結清", amount: 0, createdAt: serverTimestamp()
+      });
+    });
+
+    $("exportBtn").addEventListener("click", () => {
+      const rows = [["類型", "項目", "金額", "付款人", "分攤", "分類"]];
+      for (const it of items) rows.push([it.type || "", it.title || "", it.amount || 0, it.payer || "", it.split || "", it.category || ""]);
+      const csv = rows.map((r) => r.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(",")).join("\n");
+      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `ledger-${currentCode || "export"}.csv`;
+      a.click();
+    });
+
+    $("codeInput").value = localStorage.getItem("ledger_code") || "";
+    $("nameA").value = localStorage.getItem("ledger_name_a") || "TED";
+    $("nameB").value = localStorage.getItem("ledger_name_b") || "伴侶";
+    if ($("codeInput").value) connectLedger();
+  </script>
+</body>
+</html>
